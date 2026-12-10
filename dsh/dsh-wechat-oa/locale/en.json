@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "WeChat Official Account studio",
-    "description": "Launch the WeChatOAStudio desktop app and drive its drafts, templates, tasks, and publications from this conversation. Publishing and deletions require explicit approval.",
+    "description": "Search, write, illustrate, template, and save drafts for the WeChatOAStudio app from this conversation using the model you already have selected. Publishing and deletions require explicit approval.",
     "detail": "docs/DETAIL.md"
   }
 }

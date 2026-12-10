@@ -13,7 +13,8 @@ const { join } = require('node:path');
 
 const BRIDGE_FILE = 'dsh-bridge.json';
 
-// 不经作者逐次确认就不应执行的写操作；默认关闭。
+// 写操作里必须由作者单独授权的部分。保存草稿不算：它是可回退的中间产物，
+// 应用界面里保存草稿也只需一次点击确认，不像发表那样不可撤回。
 const DANGEROUS = new Set([
   'publication.submit',
   'content.deleteDraft',
@@ -25,6 +26,14 @@ const DANGEROUS = new Set([
   'template.delete',
   'memory.delete',
   'chat.session.delete',
+]);
+
+// 需要单独路由到 ops 服务扩展接口的动作；不走 workspace.handle。
+const EXTENSION = new Set([
+  'article.imageCandidates',
+  'article.imageStore',
+  'article.render',
+  'article.saveDraft',
 ]);
 
 // 完全不允许通过桥接调用的接口：登录/登出/凭据，以及会打开原生窗口的交互。
@@ -64,6 +73,21 @@ function createBridge({ dataDirectory, accountService, opsService, workspace, ge
     if (!id) throw new Error('尚未登录任何公众号，请先在应用里扫码登录');
     if (action.startsWith('accounts:')) {
       throw new Error('账号管理请直接在应用界面操作');
+    }
+    if (EXTENSION.has(action)) {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      switch (action) {
+        case 'article.imageCandidates':
+          return opsService.imageCandidates(id, p.items, p.query);
+        case 'article.imageStore':
+          return opsService.imageStore(id, p);
+        case 'article.render':
+          return opsService.renderArticleBody(id, p);
+        case 'article.saveDraft':
+          return opsService.saveArticleDraft(id, p);
+        default:
+          throw new Error(`未知的扩展接口：${action}`);
+      }
     }
     // workspace.* / ops.* 统一走 workspace.handle（它内部已区分 mp 与 ops 两套服务）。
     return workspace.handle(action, id, payload && typeof payload === 'object' ? payload : {});

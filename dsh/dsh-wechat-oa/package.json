@@ -12,6 +12,7 @@
   },
   "files": [
     "index.js",
+    "article-tools.js",
     "bridge-client.js",
     "launcher.js",
     "cordis.patch.yml",

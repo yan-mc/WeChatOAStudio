@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as bridge from './bridge-client.js';
 import { launch, waitForBridge, dataDirectoryOf } from './launcher.js';
+import { registerArticleTools } from './article-tools.js';
 
 export const name = 'wechat-oa';
 export const inject = ['tools'];
@@ -338,4 +339,12 @@ export async function apply(ctx, config) {
       };
     },
   }));
+
+  // ---------------------------------------------------------------- 写稿链路
+  // 搜索与写稿用 DSH 自己的 web_search / 模型；这里只接应用的本地能力。
+  registerArticleTools(ctx, {
+    config,
+    info,
+    invoke: (current, action, payload, options) => bridge.invoke(current, action, payload, options),
+  });
 }

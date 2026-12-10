@@ -214,6 +214,54 @@ function createImageService({ store, settings, mp, defaultDirectory = '', getPro
       note: '已完成文件检查与当前模型的视觉审核，并保存至指定目录；尚未上传微信。' }
   }
 
+  // 由外部审核方（例如 DeepSeek Harness 的视觉能力）给出结论后落地图片。
+  // 仍然做它自己的确定性检查：编码、尺寸、解码、内容哈希、目录边界。
+  // 区别只是视觉审核这一步由调用方完成，因此把它的结论原样记录进 review。
+  async function storeReviewed(accountId, input) {
+    if (closed) throw new Error('应用正在关闭')
+    if (!IMAGE_ID.test(String(input.id || ''))) throw new Error('请使用搜图或来源读取返回的真实图片编号')
+    const item = store.get('images', accountId, input.id)
+    if (!item) throw new Error('图片候选不存在或不属于当前公众号，请重新搜图')
+    const topic = String(input.topic || '').trim()
+    if (!topic) throw new Error('请说明这张配图对应的文章主题或段落')
+    const decision = input.decision
+    if (!['approved', 'rejected', 'uncertain'].includes(decision)) {
+      throw new Error('审核结论必须是 approved、rejected 或 uncertain')
+    }
+    if (decision === 'approved') {
+      const downloaded = item.attachmentId
+        ? await readAttachment(accountId, item.attachmentId)
+        : await network.fetchBytes(item.imageUrl, {})
+      const image = await normalizer(downloaded.bytes, downloaded.type || downloaded.mimeType)
+      const sha256 = hash(image.bytes)
+      const accountDirectory = path.join(directory(), hash(accountId).slice(0, 20))
+      await fs.mkdir(accountDirectory, { recursive: true, mode: 0o700 })
+      const realRoot = await fs.realpath(directory())
+      const realDirectory = await fs.realpath(accountDirectory)
+      if (!inside(realRoot, realDirectory)) throw new Error('图片目录不在指定的本地目录中')
+      const filename = path.join(realDirectory, `${sha256}.png`)
+      await saveFile(filename, image.bytes, sha256)
+      const review = {
+        decision, relevant: true, risks: [], approved: true,
+        description: String(input.note || topic).slice(0, 600),
+        reason: String(input.note || '调用方已通过视觉审核').slice(0, 500),
+        model: 'external', reviewedAt: Date.now(),
+      }
+      const saved = store.put('images', accountId, { ...item, state: 'approved', topic, review,
+        reviewedAt: review.reviewedAt, root: realRoot, filename, sha256, bytes: image.bytes.length,
+        width: image.width, height: image.height, approvedAt: Date.now() })
+      return { ...publicAsset(saved),
+        markdown: `![${review.description.slice(0, 100).replace(/[\[\]\\\r\n]/g, ' ')}](oa-image:${saved.id})`,
+        note: '已通过文件检查并保存到本地配图目录；尚未上传微信。' }
+    }
+    store.put('images', accountId, { ...item, state: 'rejected', reviewedAt: Date.now(),
+      review: { decision, relevant: false, risks: [], approved: false,
+        description: String(input.note || '').slice(0, 600),
+        reason: String(input.note || '调用方未通过这张图片').slice(0, 500),
+        model: 'external', reviewedAt: Date.now() } })
+    return { id: item.id, decision, saved: false, reason: String(input.note || '未通过审核') }
+  }
+
   async function file(accountId, id) {
     const asset = requireAsset(accountId, id)
     const stat = await fs.lstat(asset.filename).catch(() => null)
@@ -263,6 +311,7 @@ function createImageService({ store, settings, mp, defaultDirectory = '', getPro
   }
 
   return { search, fromSources, fromAttachment, registerCandidates, prepare, resolve, manifest, file, forWeChat, directory,
+    storeReviewed,
     list: accountId => store.list('images', accountId).filter(item => item.state === 'approved').map(publicAsset),
     cover: (accountId, id) => { requireAsset(accountId, id); return { assetId: id, url: previewUrl(id) } },
     async close() { closed = true; await Promise.allSettled([...preparing.values()]) },
