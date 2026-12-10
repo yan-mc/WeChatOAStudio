@@ -4,8 +4,11 @@ import { fileURLToPath } from 'node:url';
 import * as bridge from './bridge-client.js';
 import { launch, waitForBridge, dataDirectoryOf } from './launcher.js';
 import { registerArticleTools } from './article-tools.js';
+import { registerSkill } from './skill.js';
 
 export const name = 'wechat-oa';
+// skills 通过 ctx.inject 可选获取：profile 没装 skill provider 时插件仍正常加载，
+// 只是不注册自带 skill。tools 是必需的。
 export const inject = ['tools'];
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -346,5 +349,14 @@ export async function apply(ctx, config) {
     config,
     info,
     invoke: (current, action, payload, options) => bridge.invoke(current, action, payload, options),
+  });
+
+  // ---------------------------------------------------------------- 自带 skill
+  // skills 服务通过 ctx.inject 可选获取；没有该服务时只跳过 skill 注册。
+  ctx.inject(['skills'], (scoped) => {
+    scoped.effect(() => registerSkill(scoped, (message) => {
+      const logger = scoped.logger;
+      if (typeof logger?.warn === 'function') logger.warn(message);
+    }));
   });
 }
