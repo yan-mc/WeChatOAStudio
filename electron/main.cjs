@@ -15,6 +15,7 @@ const { createCredentialStore } = require('./store/credentials.cjs');
 const { createMpService } = require('./mp/index.cjs');
 const { createOpsService } = require('./ops/index.cjs');
 const { createWorkspaceService } = require('./workspace.cjs');
+const { createBridge } = require('./bridge.cjs');
 
 // Chromium defaults to hardware acceleration; --disable-gpu remains available for driver diagnosis.
 protocol.registerSchemesAsPrivileged([
@@ -28,6 +29,7 @@ let quitting = false;
 let mpService = null;
 let opsService = null;
 let workspace = null;
+let bridge = null;
 
 function send(channel, value) {
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
@@ -223,6 +225,18 @@ async function start() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; app.quit(); });
   await mainWindow.loadURL('mp-ops://app/index.html');
+  // 本地桥接：供 DeepSeek Harness 之类的本机客户端调用同一套受限 IPC 业务。
+  // 仅回环监听，token 写入 userData/dsh-bridge.json；可用 --no-dsh-bridge 关闭。
+  if (!process.argv.includes('--no-dsh-bridge')) {
+    try {
+      bridge = createBridge({ dataDirectory, accountService, opsService, workspace });
+      await bridge.start();
+      console.info('DSH 桥接已监听', { port: bridge.port });
+    } catch (error) {
+      console.error('DSH 桥接启动失败', error.code || error.name);
+      bridge = null;
+    }
+  }
   void accountService.restore().catch((error) => {
     console.error('账号恢复失败', error.code || error.name);
     send('desktop:status', { message: '账号恢复失败，请重新验证登录状态', kind: 'error' });
@@ -258,6 +272,7 @@ app.on('before-quit', (event) => {
   quitting = true;
   void (async () => {
     try {
+      await bridge?.stop();
       await accountService?.close();
       await opsService?.close();
       await workspace?.close();

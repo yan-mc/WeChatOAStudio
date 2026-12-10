@@ -61,6 +61,7 @@
     "electron/bot/tool-records.cjs",
     "electron/bot/tool-view.cjs",
     "electron/brand.cjs",
+    "electron/bridge.cjs",
     "electron/images/article.cjs",
     "electron/images/config.cjs",
     "electron/images/index.cjs",
