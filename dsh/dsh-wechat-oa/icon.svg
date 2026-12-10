@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="WeChat Official Account studio">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#07c160"/>
+  <path d="M20 18h24a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H32l-9 8v-8h-3a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#ffffff" opacity="0.95"/>
+  <rect x="24" y="26" width="16" height="3.4" rx="1.7" fill="#07c160"/>
+  <rect x="24" y="33" width="11" height="3.4" rx="1.7" fill="#07c160"/>
+</svg>

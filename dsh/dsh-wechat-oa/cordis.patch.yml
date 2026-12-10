@@ -1,0 +1,4 @@
+- insert:
+    - id: wechat-oa
+      name: '@yan-mc/dsh-wechat-oa'
+      config: {}

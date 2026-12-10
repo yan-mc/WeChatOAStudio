@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "公众号工作台",
+    "description": "在本对话里启动 WeChatOAStudio 桌面应用，读写它的草稿、模板、运营任务与发表记录。发表和删除操作需要作者明确授权。",
+    "detail": "docs/DETAIL.md"
+  }
+}
